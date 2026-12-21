@@ -4,18 +4,24 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include "save_parser_cpp.h"
 #include "parc_engine.h"
 #include "parc_serializer.h"
 #include "save_writer.h"
 #include <cstring>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <string>
 #include <vector>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 #ifdef _WIN32
 #define EXPORT __declspec(dllexport)
@@ -29,6 +35,7 @@ struct TempFile {
     std::string path;
 
     TempFile() {
+#ifdef _WIN32
         char temp_dir[MAX_PATH] = {};
         char temp_file[MAX_PATH] = {};
         if (!GetTempPathA(MAX_PATH, temp_dir) ||
@@ -36,10 +43,28 @@ struct TempFile {
             throw std::runtime_error("Unable to allocate a temporary validation file");
         }
         path = temp_file;
+#else
+        std::string tmpl =
+            (std::filesystem::temp_directory_path() / "cseXXXXXX").string();
+        std::vector<char> buf(tmpl.begin(), tmpl.end());
+        buf.push_back('\0');
+        int fd = ::mkstemp(buf.data());
+        if (fd < 0) {
+            throw std::runtime_error("Unable to allocate a temporary validation file");
+        }
+        ::close(fd);
+        path.assign(buf.data());
+#endif
     }
 
     ~TempFile() {
-        if (!path.empty()) DeleteFileA(path.c_str());
+        if (path.empty()) return;
+#ifdef _WIN32
+        DeleteFileA(path.c_str());
+#else
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+#endif
     }
 };
 
@@ -269,9 +294,8 @@ EXPORT int parc_parse_blob(
 ) {
     try {
         // Write blob to temp file and parse it (reuse existing file-based parser)
-        char temp_path[MAX_PATH];
-        GetTempPathA(MAX_PATH, temp_path);
-        std::string temp_file = std::string(temp_path) + "parc_dll_temp.bin";
+        TempFile temp;
+        const std::string& temp_file = temp.path;
 
         {
             std::ofstream ofs(temp_file, std::ios::binary);
@@ -279,7 +303,6 @@ EXPORT int parc_parse_blob(
         }
 
         auto result = SaveParserCpp::ParseRawFile(temp_file);
-        DeleteFileA(temp_file.c_str());
 
         std::string json = SaveParserCpp::ToJson(result);
         *out_size = static_cast<uint32_t>(json.size());
@@ -376,11 +399,11 @@ EXPORT int parc_write_validated_save(
         auto written = SaveParserCpp::ParseFile(output_save_path);
         auto written_validation = ValidateParsed(written, true);
         if (!written_validation.ok) {
-            DeleteFileA(output_save_path);
+            std::filesystem::remove(output_save_path);
             throw std::runtime_error("Written save failed post-write validation");
         }
         if (written.raw_blob != edited_blob) {
-            DeleteFileA(output_save_path);
+            std::filesystem::remove(output_save_path);
             throw std::runtime_error("Written save payload does not match the validated edited data");
         }
 

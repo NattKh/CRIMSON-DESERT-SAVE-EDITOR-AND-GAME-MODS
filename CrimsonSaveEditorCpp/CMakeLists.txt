@@ -30,7 +30,7 @@ target_include_directories(save_parser_core
 
 target_link_libraries(save_parser_core
     PUBLIC
-        bcrypt
+        $<$<PLATFORM_ID:Windows>:bcrypt>
 )
 
 set_target_properties(save_parser_core PROPERTIES
@@ -84,7 +84,7 @@ add_library(save_writer STATIC
     src/save_writer.cpp
 )
 target_include_directories(save_writer PUBLIC src)
-target_link_libraries(save_writer PUBLIC bcrypt lz4_lib)
+target_link_libraries(save_writer PUBLIC $<$<PLATFORM_ID:Windows>:bcrypt> lz4_lib)
 
 # parc_dump â€” CLI save tree dumper
 add_executable(parc_dump src/parc_dump.cpp)

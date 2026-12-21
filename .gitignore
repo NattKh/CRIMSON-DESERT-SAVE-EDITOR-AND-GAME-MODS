@@ -12,3 +12,6 @@ CrimsonGameMods/__pycache__/
 .venv_linux/
 .pi/
 CrimsonGameMods/_dmm_parser/
+CrimsonSaveEditorCpp/build/
+CrimsonSaveEditor/libparc_parser.dylib
+CrimsonSaveEditor/libparc_parser.so

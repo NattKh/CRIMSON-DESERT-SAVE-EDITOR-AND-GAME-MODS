@@ -516,6 +516,11 @@ def find_save_files() -> List[dict]:
             if linux_steam.is_dir():
                 search_dirs.append(str(linux_steam))
 
+    if sys.platform == "darwin":
+        mac_base = os.path.expanduser("~/Library/Application Support/Pearl Abyss")
+        search_dirs.append(os.path.join(mac_base, "CD", "save"))
+        search_dirs.append(os.path.join(mac_base, "CD_Epic", "save"))
+
     for base_dir in search_dirs:
         if not os.path.isdir(base_dir):
             continue
@@ -3361,6 +3366,13 @@ class MainWindow(QMainWindow):
                 )
                 if os.path.isdir(linux_steam) and linux_steam not in roots:
                     roots.append(linux_steam)
+
+        if sys.platform == "darwin":
+            mac_base = os.path.expanduser("~/Library/Application Support/Pearl Abyss")
+            for sub in ("CD/save", "CD_Epic/save"):
+                mac_dir = os.path.join(mac_base, sub)
+                if os.path.isdir(mac_dir) and mac_dir not in roots:
+                    roots.append(mac_dir)
 
         for local in localappdata_paths:
             if not local:
@@ -31363,12 +31375,19 @@ QCheckBox::indicator {{
     def _auto_find_save(self) -> None:
         saves = find_save_files()
         if not saves:
+            if sys.platform == "darwin":
+                searched = "  ~/Library/Application Support/Pearl Abyss/CD/save/\n"
+            elif sys.platform != "win32":
+                searched = "  ~/.local/share/Steam/steamapps/compatdata/.../Pearl Abyss/CD/save/\n"
+            else:
+                searched = (
+                    "  %LOCALAPPDATA%/Pearl Abyss/CD/save/\n"
+                    "  %LOCALAPPDATA%/Pearl Abyss/CD_Epic/save/"
+                )
             QMessageBox.information(
                 self, "Auto-Find",
                 "No save files found in known locations.\n\n"
-                "Searched:\n"
-                "  %LOCALAPPDATA%/Pearl Abyss/CD/save/\n"
-                "  %LOCALAPPDATA%/Pearl Abyss/CD_Epic/save/"
+                "Searched:\n" + searched
             )
             return
 

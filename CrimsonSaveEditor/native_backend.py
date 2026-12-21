@@ -65,7 +65,17 @@ class NativeSaveBackend:
         return raw.decode("utf-8", errors="replace") if raw else "unknown"
 
     def _load(self) -> None:
-        candidates = [directory / "parc_parser.dll" for directory in _application_dirs()]
+        if sys.platform == "win32":
+            lib_names = ("parc_parser.dll",)
+        elif sys.platform == "darwin":
+            lib_names = ("libparc_parser.dylib", "parc_parser.dylib")
+        else:
+            lib_names = ("libparc_parser.so", "parc_parser.so")
+        candidates = [
+            directory / name
+            for directory in _application_dirs()
+            for name in lib_names
+        ]
         for dll_path in candidates:
             if not dll_path.is_file():
                 continue
@@ -123,7 +133,7 @@ class NativeSaveBackend:
                 self._load_error = f"Failed to load {dll_path}: {exc}"
 
         if not self._load_error:
-            self._load_error = "parc_parser.dll was not found beside the application"
+            self._load_error = f"{lib_names[0]} was not found beside the application"
 
     def _require(self) -> ctypes.CDLL:
         if self._dll is None:
